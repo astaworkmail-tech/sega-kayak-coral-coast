@@ -1,0 +1,273 @@
+
+<script data-field-replace>
+(function(){
+  var params=new URLSearchParams(window.location.search);
+  var fields={};
+  var paramMap={
+    'first_name':'firstName','last_name':'lastName','full_name':'fullName',
+    'email':'email','phone':'phone','company':'company',
+    'city':'city','state':'state','country':'country'
+  };
+  var skipTags={'SCRIPT':1,'STYLE':1,'NOSCRIPT':1,'TEXTAREA':1,'CODE':1,'PRE':1};
+  var hasUrlFields=false;
+  for(var p in paramMap){
+    var v=params.get(p);
+    if(v){fields[paramMap[p]]=v;hasUrlFields=true;}
+  }
+  var contactId=params.get('contact_id');
+  function esc(s){
+    if(!s)return s;
+    var d=document.createElement('div');
+    d.appendChild(document.createTextNode(s));
+    return d.innerHTML;
+  }
+  function doReplace(data){
+    var r={};
+    r['{{full_name}}']=esc(((data.firstName||'')+' '+(data.lastName||'')).trim()||((data.fullName||data.name)||''));
+    r['{{first_name}}']=esc(data.firstName||(data.name?data.name.split(' ')[0]:'')||'');
+    r['{{last_name}}']=esc(data.lastName||(data.name&&data.name.indexOf(' ')>-1?data.name.substring(data.name.indexOf(' ')+1):'')||'');
+    r['{{email}}']=esc(data.email||'');
+    r['{{phone}}']=esc(data.phone||'');
+    r['{{company}}']=esc(data.company||'');
+    r['{{city}}']=esc(data.city||'');
+    r['{{state}}']=esc(data.state||'');
+    r['{{country}}']=esc(data.country||'');
+    r['{{date}}']=new Date().toLocaleDateString();
+    r['{{time}}']=new Date().toLocaleTimeString();
+    r['{{location}}']=[data.city,data.state,data.country].filter(Boolean).join(', ');
+    r['{{tracking_id}}']=esc(data.trackingId||'');
+    r['{{lastClickedProduct}}']=esc(data.lastClickedProduct||'');
+    r['{{lastProductClickDate}}']=esc(data.lastProductClickDate||'');
+    r['{{lastClickedProductPrice}}']=esc(data.lastClickedProductPrice||'');
+    r['{{lastClickedProductURL}}']=esc(data.lastClickedProductURL||'');
+    r['{{productsClickedCount}}']=esc(data.productsClickedCount||'0');
+    r['{{ip_address}}']=esc(data.ipAddress||'');
+    r['{{ip}}']=esc(data.ipAddress||'');
+    if(data.customFields){
+      for(var k in data.customFields){
+        r['{{'+k+'}}']=esc(String(data.customFields[k]||''));
+      }
+    }
+    params.forEach(function(v,k){
+      if(!paramMap[k]&&k!=='contact_id'&&k!=='page_id'&&k.indexOf('utm_')!==0){
+        r['{{'+k+'}}']=esc(v);
+      }
+    });
+    var hasValues=false;
+    for(var key in r){if(r[key]){hasValues=true;break;}}
+    if(!hasValues)return;
+    var walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{
+      acceptNode:function(n){
+        var p=n.parentNode;
+        if(p&&skipTags[p.nodeName])return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var node;
+    while(node=walker.nextNode()){
+      var txt=node.nodeValue;
+      if(txt&&txt.indexOf('{{')>-1){
+        var changed=txt;
+        for(var ph in r){
+          if(r[ph]&&changed.indexOf(ph)>-1){
+            changed=changed.split(ph).join(r[ph]);
+          }
+        }
+        if(changed!==txt)node.nodeValue=changed;
+      }
+    }
+    var attrs=['value','placeholder','content','alt','title'];
+    attrs.forEach(function(attr){
+      var els=document.querySelectorAll('['+attr+'*="{{"]');
+      for(var i=0;i<els.length;i++){
+        var tag=els[i].tagName;
+        if(skipTags[tag])continue;
+        var val=els[i].getAttribute(attr);
+        if(val){
+          var nv=val;
+          for(var ph in r){
+            if(r[ph]&&nv.indexOf(ph)>-1){
+              nv=nv.split(ph).join(r[ph]);
+            }
+          }
+          if(nv!==val)els[i].setAttribute(attr,nv);
+        }
+      }
+    });
+  }
+  function run(){
+    if(contactId){
+      var xhr=new XMLHttpRequest();
+      xhr.open('GET','https://paymegpt.com/api/landing/context/'+encodeURIComponent(contactId)+'?page_id=4749');
+      xhr.onload=function(){
+        if(xhr.status===200){
+          try{
+            var resp=JSON.parse(xhr.responseText);
+            if(resp.success&&resp.contact){
+              var merged=resp.contact;
+              for(var k in fields){merged[k]=fields[k];}
+              doReplace(merged);
+              return;
+            }
+          }catch(e){}
+        }
+        if(hasUrlFields)doReplace(fields);
+      };
+      xhr.onerror=function(){if(hasUrlFields)doReplace(fields);};
+      xhr.send();
+    }else if(hasUrlFields){
+      doReplace(fields);
+    }
+  }
+  if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',run);}
+  else{run();}
+})();
+</script>
+<script data-payment>
+(function(){
+  var slug='KpjyLMu';
+  var apiBase='https://paymegpt.com';
+  var successSubtext='';var successBtnLabel='Continue';var successBtnColor='#16a34a';var successRedirect='';
+  function findEmail(){
+    var ids=['email','emailAddress','buyer-email','buyerEmail','user-email','userEmail','checkout-email','customer-email','contact-email'];
+    for(var i=0;i<ids.length;i++){var el=document.getElementById(ids[i]);if(el&&el.value&&el.value.includes('@'))return el.value.trim();}
+    var inputs=document.querySelectorAll('input[type="email"],input[name*="email"],input[placeholder*="email"],input[placeholder*="Email"]');
+    for(var j=0;j<inputs.length;j++){if(inputs[j].value&&inputs[j].value.includes('@'))return inputs[j].value.trim();}
+    return '';
+  }
+  function findName(){
+    var ids=['name','fullName','full-name','buyer-name','buyerName','customer-name','userName','user-name'];
+    for(var i=0;i<ids.length;i++){var el=document.getElementById(ids[i]);if(el&&el.value)return el.value.trim();}
+    var inputs=document.querySelectorAll('input[name*="name"]:not([name*="email"]):not([type="email"]),input[placeholder*="name"]:not([placeholder*="email"]):not([type="email"]),input[placeholder*="Name"]:not([type="email"])');
+    for(var j=0;j<inputs.length;j++){if(inputs[j].value)return inputs[j].value.trim();}
+    return '';
+  }
+  var __realProcessPayment=function(a,b,c,d,e){
+    var amountCents,email,productName,productDescription,customerName,quantity;
+    if(a&&typeof a==='object'){
+      amountCents=a.amountCents;email=a.email;productName=a.productName;
+      productDescription=a.productDescription||'';customerName=a.name||'';quantity=a.quantity||1;
+    }else{
+      amountCents=typeof a==='number'?a:0;productName=typeof b==='string'?b:'';
+      productDescription=typeof c==='string'?c:'';email='';customerName='';quantity=1;
+    }
+    if(!email)email=findEmail();
+    if(!customerName)customerName=findName();
+    if(!productName){alert('Product name is required.');return Promise.reject('no_product_name');}
+    if(!amountCents||amountCents<100){alert('Amount must be at least $1.00');return Promise.reject('invalid_amount');}
+    if(!email){alert('Please enter your email address.');return Promise.reject('no_email');}
+    var successBase=window.location.href.split('?')[0];
+    var __pLoc=(document.documentElement.lang||navigator.language||'en');
+    return fetch(apiBase+'/api/landing-pages/public/'+slug+'/payment/checkout',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({email:email,name:customerName,amountCents:amountCents,productName:productName,productDescription:productDescription,quantity:quantity,locale:__pLoc,successUrl:successBase+'?payment=success&product='+encodeURIComponent(productName)+'&session_id={CHECKOUT_SESSION_ID}',cancelUrl:successBase+'?payment=cancelled'})
+    }).then(function(r){return r.json();}).then(function(d){
+      if(d.checkoutUrl){window.location.href=d.checkoutUrl;}
+      else{alert(d.error||'Failed to process payment');throw new Error(d.error);}
+    });
+  };
+  Object.defineProperty(window,'__processPayment',{value:__realProcessPayment,writable:false,configurable:false});
+  document.addEventListener('DOMContentLoaded',function(){
+    var urlParams=new URLSearchParams(window.location.search);
+    if(urlParams.get('payment')==='success'){
+      var pName=urlParams.get('product')||'your item';
+      var overlay=document.createElement('div');overlay.id='payment-success-overlay';
+      overlay.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:999999;font-family:system-ui,-apple-system,sans-serif;';
+      function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+      var subTxt=successSubtext||('Thank you for purchasing '+pName+'.');
+      overlay.innerHTML='<div style="background:white;border-radius:16px;padding:40px;max-width:420px;width:90%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.15);"><div style="width:64px;height:64px;border-radius:50%;background:#dcfce7;margin:0 auto 20px;display:flex;align-items:center;justify-content:center;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div><h2 style="margin:0 0 12px;font-size:24px;font-weight:700;color:#111827;">Payment Successful!</h2><p style="margin:0 0 24px;color:#6b7280;font-size:16px;">'+esc(subTxt)+'</p><button id="lp-pay-success-btn" style="padding:12px 32px;font-size:16px;font-weight:600;background:'+successBtnColor+';color:white;border:none;border-radius:8px;cursor:pointer;">'+esc(successBtnLabel)+'</button></div>';
+      document.body.appendChild(overlay);
+      var pBtn=document.getElementById('lp-pay-success-btn');
+      if(pBtn){pBtn.addEventListener('click',function(){if(successRedirect){window.location.href=successRedirect;}else{overlay.remove();window.history.replaceState({},'',window.location.pathname);}});}
+    }
+  });
+})();
+</script><!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- SEO Meta Tags -->
+<title>Sega Kayak Co. — Guided Sea-Kayak &amp; Mangrove Tours, Coral Coast Fiji</title>
+<meta property="og:title" content="Sega Kayak Co. — Guided Sea-Kayak &amp; Mangrove Tours, Coral Coast Fiji" />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Sega Kayak Co. — Guided Sea-Kayak &amp; Mangrove Tours, Coral Coast Fiji" />
+<!-- End SEO Meta Tags -->
+
+<!-- BASE:START (managed by Coding Agent — do not edit) -->
+<base href="/sega-kayak-coral-coast/">
+<!-- BASE:END -->
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<meta name="i\�ܚ\[ۈ��۝[�H��X[Yܛ�\�ZYY�XKZ�^XZ�[�X[�ܛݙH�\��[ۙ��Z�I���ܘ[��\����[�ZY\��[H�YY�Y��ۜ�[�Y^H[��[��\�HY\����H�Y�]��K�����[�\��\�����[���[H��X�ۛ�X���Y�H�΋�ٛ۝˙����X\\˘��H���[���[H��X�ۛ�X���Y�H�΋�ٛ۝˙��]X˘��H�ܛ���ܚY�[���[���Y�H�΋�ٛ۝˙����X\\˘��K���̏٘[Z[OQ��][��\Κ][�ދ��K��M����KK��M���	��[Z[OU�ܚ���[�Ν�����L͌	�\�^O\��\��[H��[\�Y]����[O������KX�\�N�ѐQ��Q��KZ[�Έ�Q���N�KXX��[����M��N�K\�\ܝ���N�ю�K]�\���NPюB���X\��[���Y[�Ό؛�\�^�[�Θ�ܙ\�X��B�[��ܛ�X�Z]�[܎��[��B���^�X��ܛ�[���\�KX�\�JN���܎��\�KZ[��N�۝Y�[Z[N���ܚ��[�ȋ�[��\�\�Y���۝\�^�N�M��[�KZZY��K��]�X��]Y�۝\�[��[�Θ[�X[X\�Y�ݙ\����^�Y[�B�K���\�^^ٛ۝Y�[Z[N����][��\ȋ�\�Y���۝]�ZY����]\�\�X�[�΋L�MY[N�[�KZZY��K�_B��^YX����ٛ۝Y�[Z[N���ܚ��[�Ȏ��۝\�^�N�L��^]�[�ٛܛN�\\��\�N�]\�\�X�[�΋�N[N���܎��\�K\�\ܝ
+N��۝]�ZY���B���\[۞ٛ۝Y�[Z[N���ܚ��[�Ȏ��۝\�^�N�L\�^]�[�ٛܛN�\\��\�N�]\�\�X�[�΋�M�[N���܎��\�K\�\ܝ
+_B�^���܎�[�\�]�^YX�ܘ][ێ��ۙ_B�����\�]�\�X�^��][�N����Y�\�KXX��[�
+N��][�K[ٙ��]��؛ܙ\�\�Y]\΍B�[Y��\�^N������X^]�Y�L	_B��ʈܘZ[�
+��ܘZ[����][ێ��^Y�[��]�ދZ[�^����[�\�Y]�[�Λ�ۙN��X�]N��N�X��ܛ�[�Z[XY�N�\�
+�]N�[XY�K�ݙ��[	L��ݙ�[��I������˝�˛ܙ�̌�ݙ���YI�M�	�ZY�I�M�	�L�IL�ٚ[\�YIۉ�L�IL�ٙU\��[[��H\OIٜ�X�[��\�I��\�Q��\]Y[��OI��I��[S��]�\�Ỉ��L�IL��ٚ[\�L�IL�ܙX��YI�L	L�I�ZY�I�L	L�I��[\�I�\�
+	L�ۊI��L�IL���ݙ�L�H�_B��ʈ���X]Y[�8�%[�Y�HHܘYHXܛ���[��\��\�
+��]^���][ێ��[]]�N�ݙ\���ΚY[�B��]H[Y�ٚ[\���]\�]J�L�H�۝�\�
+K�JN��Y�L	N�ZY��L	N�ؚ�X�Y�]��ݙ\�B��]N��Y�\���۝[�������][ێ�X���]N�[��]�ؘX��ܛ�[���ؘJ���K���
+N�Z^X�[�[[�N�ݙ\�^N��[�\�Y]�[�Λ�ۙ_B���ܘ\�X^]�Y�LN�X\��[��]]��Y[�Ό�B��ʈ�]�
+��]����][ێ�X���]N����Y��ܚY��ދZ[�^�B���]�Z[��X^]�Y�LN�X\��[��]]��Y[�Ό����\�^N��^�[YۋZ][\Θ�[�\�ڝ\�Y�KX�۝[���X�KX�]�Y[�B����[�ٛ۝Y�[Z[N����][��\Ȏٛ۝]�ZY���ٛ۝\�^�N��\�]\�\�X�[�΋L�Y[_B����[��[����܎��\�KXX��[�
+_B���]�[[����\�^N��^��\���[YۋZ][\Θ�[�\�B���]�[[���^ٛ۝\�^�N�M�\ٛ۝]�ZY��LB���]�[[���N�ݙ\����܎��\�KXX��[�
+_B���]�X�^ؘX��ܛ�[���\�KXX��[�
+N���܎��\�KX�\�JHZ[\ܝ[��Y[�ΌL\��؛ܙ\�\�Y]\ΎNNN\ٛ۝]�ZY���ٛ۝\�^�N�M؛�\�Y�Ό��ؘJ�KLLK���N��[��][ێ��[�ٛܛH���B���]�X�N�ݙ\���[�ٛܛN��[��]VJL\
+_B��Y[�KX���\�^N��ۙNؘX��ܛ�[���ۙN؛ܙ\���ۙNٛ۝\�^�N����\��܎��[�\����܎��\�KZ[��_B��ʈ\��
+��\�����][ێ��[]]�N�Z[�ZZY��L��\�^N�ܚY�ܚY][\]KX��[[�ΌK�Y���Y���[YۋZ][\Θ�[�\���\�B��\��X��^�Y[�ΌM��X^]�Y��ڝ\�Y�K\�[��[�B��\��X��H�^YX�����X\��[�X���N���B��\��^ٛ۝\�^�N��[\
+����[K�����[J_B��[[�^���][ێ��[]]�N��]K\�X�N���ܘ\B��[[�Hݙ����][ێ�X���]N�Y��ܚY��؛��N�K�N[N��Y�L	N�ZY���̙[N�ݙ\���Ν�\�X�_B��\����X�ٛ۝\�^�N�K�N�[N�[�KZZY��K���X\��[���͜�X^]�Y������܎��M�ٟB��\��X�^�\�^N��^��\�N�[YۋZ][\Θ�[�\�ٛ^]ܘ\�ܘ\B����\�[X\�^ؘX��ܛ�[���\�KXX��[�
+N���܎��\�KX�\�JN�Y[�ΌM\�؛ܙ\�\�Y]\ΎNNN\ٛ۝]�ZY���ٛ۝\�^�N�M\؛�\�Y�Ό��ؘJ�KLLK���N��[��][ێ��[�ٛܛH���B����\�[X\�N�ݙ\���[�ٛܛN��[��]VJL\
+_B����\�[X\�N�X�]�^��[�ٛܛN���[J�N
+_B����]^ٛ۝]�ZY���ٛ۝\�^�N�M\؛ܙ\�X���N����Y�ؘJ�K͋����JN�Y[��X���N��B����]^�ݙ\�؛ܙ\�X��܎��\�KXX��[�
+N���܎��\�KXX��[�
+_B��\��\�����][ێ��[]]�N�ZY��L�؛ܙ\�\�Y]\Ό��[H��[N�ݙ\���ΚY[�B��\��\���]^�ZY��L	_B��\��\�Ύ��Y�ܙ^��۝[�������][ێ�X���]N�[��]�ދZ[�^��ؘX��ܛ�[��[�X\�YܘYY[�
+LY��\�KX�\�JH	K�ؘJ�L����K�
+HM	K�[��\�[��	JN��[�\�Y]�[�Λ�ۙ_B����X�\���][ێ�X���]N؛��N���ܚY����ދZ[�^��ؘX��ܛ�[���ؘJ�K͋����JNؘX����Y�[\���\��
+N���܎��\�KX�\�JNٛ۝\�^�N�\�]\�\�X�[�΋�M�[N�^]�[�ٛܛN�\\��\�N�Y[�΍�L�؛ܙ\�\�Y]\΍�B��ʈ�]H[�[H
+���]^�[�[X][ێ��]Z[�K����X�X�X�^�Y\����K�͋JH��B��^Y��[Y\��]Z[�ٜ��^��[�ٛܛN���[JK�
+Nٚ[\���\�L
+H��Y��\��K��_]���[�ٛܛN��ۙNٚ[\���ۙ__B���\�^��X�]N���[�ٛܛN��[��]VJN
+N�[�[X][ێ��\�H�\��X�X�X�^�Y\����K�͋JH�ܝ�\��B��^�[�[X][ۋY[^N���K���[�[X][ۋY[^N��N�K���[�[X][ۋY[^N����K��[�[X][ۋY[^N����B��^Y��[Y\��\�^����X�]N�N��[�ٛܛN��ۙ__B�YYXJ�Y�\��\�YX�Y[[�[ێ��YX�J^˜�]K��\�^�[�[X][ێ��ۙN��X�]N�N��[�ٛܛN��ۙ__B���X�[۞�Y[�ΎM�B���[�ؘX��ܛ�[���\�K]�\�
+_B���[�M�ؘX��ܛ�[���ؘJ�̋������MJ_B��ʈ�ܞH�[�
+���ܞ^�\�^N�ܚY�ܚY][\]KX��[[�΋�Y��K�Y����\���[YۋZ][\Θ�[�\�B���ܞH�]^�ZY��L�؛ܙ\�\�Y]\Ό\�[N�X\��[�[Y��Lܙ[_B���ܞH�ٛ۝\�^�N��[\
+K�\�[Kˍ�����ܙ[JN�X\��[�X���N���B���ܞH�X\��[�X���N�N���܎���Lٌ�B���ܞH�^YX�����X\��[�X���N�NB��ʈ�\��
+���X�ZXY�X^]�Y����X\��[�X���N�MB���X�ZXY�^YX�����X\��[�X���N�M�B���X�ZXY�ٛ۝\�^�N��[\
+��[K��ܙ[J_B���X�ZXY�X\��[�]��M����܎���Lٌ�B���\���\�^N�ܚY�ܚY][\]KX��[[�Μ�\X]
+�Y��N��\���B���\�ؘX��ܛ�[���\�KX�\�JN؛ܙ\�\�Y]\Ό\�[N�ݙ\���ΚY[���[��][ێ��[�ٛܛH��\���\�Y����\�B���\��ݙ\���[�ٛܛN��[��]VJM
+N؛�\�Y�ΌM���ؘJL��L�KL���N
+_B���\��]^�ZY����B���\��ZY��[�ٛܛN��[��]VJL�
+_B���\��ZY�ݙ\���[�ٛܛN��[��]VJL�
+_B���\�X��^�Y[�Ό��B���\�X��H�Y]^�\�^N��^ڝ\�Y�KX�۝[���X�KX�]�Y[��[YۋZ][\Θ�\�[[�N�X\��[�X���N�L�B���\�X��H�ٛ۝\�^�N�K�\�[_B���\�X��H��X�^ٛ۝Y�[Z[N����][��\Ȏٛ۝]�ZY������܎��\�KXX��[�
+Nٛ۝\�^�N�K�M\�[_B���\�X��Hٛ۝\�^�N�M\���܎��M�َ�X\��[�X���N�NB���\�X��H�Y���\�^N��^��\�ٛ^]ܘ\�ܘ\B��Y�ٛ۝\�^�N�L�\�]\�\�X�[�΋�Y[N�^]�[�ٛܛN�\\��\�N���܎��\�K\�\ܝ
+N؛ܙ\��\��Y�ؘJL��L�KL���
+N�Y[�΍\L؛ܙ\�\�Y]\ΎNNN\B��ʈ^X�8�%�[Y����
+��^X�\����؛ܙ\�]��\��Y�ؘJL��L�KL����_B��\����\�^N�ܚY�ܚY][\]KX��[[�΍�Y��K�����\���Y[�Ό�؛ܙ\�X���N�\��Y�ؘJL��L�KL����N�[YۋZ][\Μ�\�B��\�����[^ٛ۝Y�[Z[N����][��\Ȏٛ۝\�^�N�K��[N���܎��\�KXX��[�
+_B��\����ٛ۝\�^�N�K�ܙ[_B��\������܎���Lٌ�ٛ۝\�^�N�MK�\B��ʈ\�[[ۚX[
+��][�KX�[��\�^N�ܚY�ܚY][\]KX��[[�ΌY��Y����\��[YۋZ][\Μ��]�B��][�KX�[��]^�Z[�ZZY���X\��[�\�Y��Lܙ[N؛ܙ\�\�Y]\Ό\�[H\�[HB��][�KX���Y[�Ό�B��][�KX������][�^ٛ۝Y�[Z[N����][��\Ȏٛ۝\�[N�][X�ٛ۝]�ZY��Lٛ۝\�^�N��[\
+K�\�[K������\�[JN�[�KZZY��K��N�X\��[�X���N���B��][�KX���]^ٛ۝\�[N��ܛX[ٛ۝\�^�N�M���܎��\�K\�\ܝ
+N�]\�\�X�[�΋�[_B��][�KX����\�����܎��\�KXX��[�
+N�]\�\�X�[�΋��[N�X\��[�X���N���ٛ۝\�^�N�MB��ʈ�ۜ�\��][ۈ
+���ۜ��\�^N�ܚY�ܚY][\]KX��[[�ΌK�Y���Y����\���[YۋZ][\Θ�[�\�B���ۜ��]^�ZY��؛ܙ\�\�Y]\Ό\�[N�X\��[�\�Y��Lܙ[_B���ۜ��ٛ۝\�^�N��[\
+K�\�[Kˍ�������[JN�X\��[�X���N��B���ۜ����܎���Lٌ��X\��[�X���N�M�B��ʈ�����H
+������ؘX��ܛ�[���\�KZ[��N���܎��\�KX�\�JN؛ܙ\�\�Y]\ΌK�\�[N�Y[�΍̜��\�^N�ܚY�ܚY][\]KX��[[�ΌY��Y����\��[YۋZ][\Θ�[�\�B�������ٛ۝\�^�N��[\
+��[K��ܙ[JN���܎��\�KX�\�JN�X\��[�X���N�M�B���������܎��ؘJ�L����K��
+N�X\��[�X���N�B�������^YX�������܎��\�KXX��[�
+N�X\��[�X���N�NB���ܛKX�\�ؘX��ܛ�[���ؘJ�L����K��N؛ܙ\��\��Y�ؘJ�L����K�M
+N؛ܙ\�\�Y]\Ό\�[N�Y[�Ό�B���ܛKX�\�X�[�\�^N�����ٛ۝\�^�N�L��]\�\�X�[�΋�Y[N�^]�[�ٛܛN�\\��\�N���܎��ؘJ�L����K��N�X\��[��M�B���ܛKX�\�X�[��\��X�[�X\��[�]��B���ܛKX�\�[�]��ܛKX�\��[X���Y�L	NؘX��ܛ�[���ؘJ�L����K�
+N؛ܙ\��\��Y�ؘJ�L����K�N
+N؛ܙ\�\�Y]\Ύ\�Y[�ΌL�M���܎��\�KX�\�JNٛ۝Y�[Z[N�[�\�]ٛ۝\�^�N�M\B���ܛKX�\�[�]��X�Z�\����܎��ؘJ�L����K�
+_B���ܛKX�\��]۞��Y�L	N�X\��[�]����ؘX��ܛ�[���\�KXX��[�
+N���܎��\�KX�\�JN؛ܙ\���ۙN�Y[�ΌM\؛ܙ\�\�Y]\ΎNNN\ٛ۝Y�[Z[N�[�\�]ٛ۝]�ZY���ٛ۝\�^�N�M\��\��܎��[�\�؛�\�Y�Ό��ؘJ�KLLK���JN��[��][ێ��[�ٛܛH���B���ܛKX�\��]ێ�ݙ\���[�ٛܛN��[��]VJL\
+_B���ܛK[��^ٛ۝\�^�N�L��\���܎��ؘJ�L����K�JN�X\��[�]��M�^X[Yێ��[�\�B��ʈ���\�
+����\��Y[�΍�B������\�^N�ܚY�ܚY][\]KX��[[�Ό���Y��Y����\�B��������[�ٛ۝\�^�N���X\��[�X���N�MB�����ٛ۝\�^�N�M�\���܎��M�َ�X^]�Y���B�����ٛ۝Y�[Z[N���ܚ��[�Ȏٛ۝\�^�N�L��^]�[�ٛܛN�\\��\�N�]\�\�X�[�΋�M�[N���܎��\�K\�\ܝ
+N�X\��[�X���N�M�ٛ۝]�ZY���B�����[�\�\�[N��ۙ_B�����[^�X\��[�X���N�Lٛ۝\�^�N�M�\���܎��M�ٟB�����X�\�^؛ܙ\�]��\��Y�ؘJL��L�KL����N�X\��[�]���Y[��]���ٛ۝\�^�N�L����܎��\�K\�\ܝ
+N�\�^N��^ڝ\�Y�KX�۝[���X�KX�]�Y[�ٛ^]ܘ\�ܘ\��\�LB��YYXJX^]�Y�
+^��]�[[����\�^N��ۙ_B��Y[�KX���\�^N�����B��\���ܚY][\]KX��[[�ΌY���Z[�ZZY��]]�B��\��X��^�Y[�ΌL��L�X^]�Y��ۙNڝ\�Y�K\�[����]�B��\����X��X^]�Y��ۙ_B��\��\���ZY�����؛ܙ\�\�Y]\ΌK��\�[N�X\��[����B��\��\�Ύ��Y�ܙ^ؘX��ܛ�[��[�X\�YܘYY[�
+Y��\�KX�\�JK�[��\�[��	J_B���ܞK��ۜ��][�KX�[�����������ܚY][\]KX��[[�ΌY����\��B���ܞH�]K��ۜ��]K�][�KX�[��]^�X\��[���ZY���؛ܙ\�\�Y]\Ό\�[_B���ܞ^�\�X�[ێ��B���ܞH�]^�ܙ\��L_B���\���ܚY][\]KX��[[�ΌY��B���\��ZY��[�ٛܛN��ۙ_K��\��ZY�ݙ\���[�ٛܛN��[��]VJM
+_B��\����ܚY][\]KX��[[�΍Y����\�M�B��\����ܚYX��[[��K�L_B�������Y[�΍�B��][�KX�[��]^�X\��[���ܙ\��L_B�B���[O���XY����O��]��\��H�ܘZ[����]�����]���]��\��H��]�Z[����H�Y�H�Ȉ�\��H���[����Y�H�^XZ��[���ˏ��[���O��]��\��H��]�[[��ȏ��H�Y�H���\�ȏ��\���O��H�Y�H���ܞH���\��ܞO�O��H�Y�H��^X����]�^X��O��H�Y�H���ۜ�\��][ۈ���ۜ�\��][ۏ�O��H�Y�H�؛��Ȉ�\��H��]�X�H������[�\��\��O���]����]ۈ�\��H�Y[�KX���\�XK[X�[H�Y[�H���,؝]ۏ���]���ۘ]����KKHT��KO��XY\��\��H�\�ȏ��]��\��H�\��X��H���]��\��H�^YX�����\�HH���Y�]��H0���ܘ[��\�0���]H]�O�]���H�\��H��\�H���^ܙH�Z�I���ܘ[��\��B��[��\��H�[[�H���^XZݙ��Y]Л�H��L���\�\��P\�X��][�H��ۙH��]H�L���LKL���N�NNȈ�[H��ۙH�����OH���M��H�����K]�YH�ˍH�����K[[�X�\H���[��Ϗ�ݙς���[����O���\��H��X��\�Hȏ��X[Yܛ�\�ZYYY\���Y�X[�ܛݙH�[��[�[��[H�YY�Y��ۜ�Y�H�ZY\���ܙ]�\ۈ\���\�����]��\��H�\��X�H�\�H���H�Y�H�؛��Ȉ�\��H���\�[X\�H������[�\��\��O��H�Y�H���\�Ȉ�\��H���]^���YHH�\���O���]����]���]��\��H�\��\�ȏ��]��\��H�]H�]H���[Y�ܘ�H�΋��[XY�\˝[��\����K���LML������XX��NLM���O��LM	�ON�[H��XH�^XZ�\�Y[����Y��[H\�][�\�HY��ۈ�]\�]��[��\�����]���]��\��H���X�\��X[�ܛݙH�[��[0����YO�]����]����XY\����KKH�ԖHKO���X�[ۈYH��ܞH��\��H��[�M����]��\��H�ܘ\�ܞH���]��\��H�]H���[Y��Y[��H�^�H�ܘ�H�΋��[XY�\˝[��\����K���LMM�̌X�ؙ���M����LL	�ON�[H���[�ZYH�[�[���\�YH�^XZ��ۈH]ZY]�XX�[�HX\�H[ܛ�[�ȏ���]���]���]��\��H�^YX���ȏ��ܛ�ۈ\���\��]������Hۉ��\�ZY\�[��^IܙH���HH�[Y�K�������Y�H�^XZ��ˈ�[���]و�Y�]��Kۈ�Z�I���ܘ[��\�8�%H�[YH��]�و�YY�[��]�\�[�]�\��ZY\�]�HYY�[��H^H�\�H�Yˈ^Hۛ���X��[��[��[�]��YK�\�HH\�ۜ��\�[��X�Y��ۈ��\��\��Y�]]�[��\�K�����ܛ�\��^H�X[
+ZY�Y\���]�\�[ܙJH��H�]\��^\�]ZY][��؛�H�]�Y��Z[�HX�ˈ��^\�Y[��H�YYY8�%�\�H�[[�ۙ\����]ۈH�]\������]����]�����X�[ۏ���KKH�T��KO���X�[ۈYH��\�ȏ��]��\��H�ܘ\���]��\��H��X�ZXY���]��\��H�^YX���ȏ�����H[�\�YO�]������YH�^\���YHH��\������]�\�H�\�[��Y\�H�^XZ�YK�H�Y��YY�\�Y�H�[��ܙY[�[�H�ZYK��X�\�\�H\�\��ۈ[��������]���]��\��H��\�ȏ��]��\��H��\����]��\��H�]H��[Y��Y[��H�^�H�ܘ�H�΋��[XY�\˝[��\����K���LM���NM��ML�X�M�NM�ĽM��N	�ON�[H��^XZ���Y[����Y��\����X[�ܛݙH�]\��^H���]���]��\��H��\�X��H���]��\��H�Y]H��ϓX[�ܛݙHX^�O�Ϗ�[��\��H��X�H��MO��[���]����H�[�H[�Y^H�X]�H��Y�HX[�ܛݙH�[��[��Z[�H�YY���[K�YY�]\�[�H�\��\�Y�HۈH��\�����]��\��H�Y�ȏ��[��\��H�Yȏ���\����[���[��\��H�Yȏ��Y�[��\���[���[��\��H�Yȏ��[H�]\���[���]����]����]���]��\��H��\�ZY���]��\��H�]H��[Y��Y[��H�^�H�ܘ�H�΋��[XY�\˝[��\����K���LM���L��NNLKX͘MؙL��Y����N	�ON�[H�Y\�ۈ�[�\�][�\�HY��ۈ�]�YY��[�ȏ��]���]��\��H��\�X��H���]��\��H�Y]H��ϔ�YY�Y��ۏ�Ϗ�[��\��H��X�H��M��[���]�����]Xܛ���HY��ۈ�H�YY�Y�K�]Hۛܚ�[��ݙ\�H�ܘ[�\�[�ˈ�\�[��X����Y�\��܈H�X\�ۋ����]��\��H�Y�ȏ��[��\��H�Yȏ�[�^O��[���[��\��H�Yȏ�ۛܚ�[����[���[��\��H�Yȏ�[���[\���[���]����]����]���]��\��H��\����]��\��H�]H��[Y��Y[��H�^�H�ܘ�H�΋��[XY�\˝[��\����K���LMLL���MNLKNXMLYM�N������N	�ON�[H��^XZ��[�Y]HۈH�]\�]�[��\�H�]�\�HY����]���]��\��H��\�X��H���]��\��H�Y]H��ϔ�[��\�H�\���Ϗ�[��\��H��X�H��LL��[���]����HN��[H][��۝��]\�Z�H�\���ٙ�YH[���\���Z]ۈH�[��\�[�H��\��[�\��[�\��Y�ܙHH^H�\�ˏ���]��\��H�Y�ȏ��[��\��H�Yȏ���H�\����[���[��\��H�Yȏ��[��\�O��[���[��\��H�Yȏ��X[ܛ�\��[���]����]����]����]����]�����X�[ۏ���KKHVP�KO���X�[ۈYH�^X���\��H��[�M����]��\��H�ܘ\���]��\��H��X�ZXY���]��\��H�^YX���ȏ��Y�ܙH[�H\��]�O�]������]�^X�ۈH�]\������]���]��\��H�^X�\���ȏ��]��\��H�\��ȏ��[��\��H��[H��O��[��ϕ�]�H�ݚYO�Ϗ��X�H�][ۋ]��^XZ��Y\��H�Y��Y�H�\��[��YY�\�Y�H�[��ܙY[��[[�H��[��\�H]�]\�[�H�[��HوY�[�\�K����]���]��\��H�\��ȏ��[��\��H��[H�����[��ϔ�Y�]H�\���Ϗ�]�\�H�ZYH\��\��XZY�\�Y�YY[��XY�HYH[��X]\��Y�ܙHXX�][����HYH[��YHH�YY��\�HH�]\��^\���X�Y����]���]��\��H�\��ȏ��[��\��H��[H�����[��ϓ��^\�Y[��H�YYY�Ϗ�H�]�K[Z[�]H[���YY�[���ݙ\��]�\�][�ˈY�[�H�[��][�YK[�IܙH�XYH8�%�\��Y�[��\��\��\�H�[�Z[�[H�Y�[��\�����]���]��\��H�\��ȏ��[��\��H��[H����[��ϑ�][��\�O�Ϗ��H][�����H�Y�]��KX��]LZ[�]\����H�YK���YHX��\���H�ܘ[��\��\�ܝ��]�Y[��ܛ����[��Y�]��H8�%�\�\���[�[�H���ˏ���]����]����]�����X�[ۏ���KKHT�SSӒPSKO���X�[ۏ��]��\��H�ܘ\][�KX�[����]��\��H�][�KX�����]��\��H�^YX���Ȉ�[OH�X\��[�X���N�������HH�؛����]���]��\��H��\�ȏ��!x�!x�!x�!x�!O�]�������][�O���IݙH�^XZ�Y[���\���[��Y\�[�\��\�HۙH�\��Y��[[�X��]��\��ZYHۙ]�]�\�H�\�[�]�\�H�[�[�H�]�\���؛���][�O���]O��%[��Z	�[�K�]X��[�0���YY�Y��ۈ�\���]O���]���]��\��H�]H���[Y��Y[��H�^�H�ܘ�H�΋��[XY�\˝[��\����K���LMM�ML�MNMKM�L����XX���LL	�ON�[H��[Z[H�^XZ�[����]\�ۈ�[H��X�[�]\�����]����]�����X�[ۏ���KKH�Ӕ�T��USӈKO���X�[ۈYH��ۜ�\��][ۈ��\��H��[�M����]��\��H�ܘ\�ۜȏ��]���]��\��H�^YX���ȏ�X]�[��]�]\��]�����H�YY�^\��\��Y�\ˈ�H���Y�\�]������Hܝ[ۈو]�\�H����[����\��H��[X[�ܛݙH�\[�[����ܘ[[YH�H�[��]H�Y�]��H��[][�]H8�%ݙ\��YY[���[�Hܛ�[����\�������H�\ܛ�\�^�\�\�H�YY�\�Y�H�[��ܙY[�ۛK[��\��H�][ܙH�X��\�[��H��[��[���\�\�HۙH]ZY]H[��Y�]H\�ۜ��^K�����]���]��\��H�]H���[Y��Y[��H�^�H�ܘ�H�΋��[XY�\˝[��\����K���LMLNMNM��M�MM���MN���LL	�ON�[H��[�Y���Y�ܙY[�X[�ܛݙH��XY�Hݙ\��]\�����]����]�����X�[ۏ���KKH����KO���X�[ۈYH����ȏ��]��\��H�ܘ\���]��\��H����ȏ��]���]��\��H�^YX���ȏ�����[�\�Y�[�\�O�]������]ۈH�]\������[\�[�\�]\�[��X��\�[�IܙHY�\���I��ۙ�\�H]�Z[X�[]H�][�H^H8�%\�X[HH��\�\������[OH�X\��[�]��N��܈�XX�\�\�X�N�����[OH���܎��\�KXX��[�
+Nٛ۝]�ZY�����͍�HMMHM�0���[P�Y�Z�^XZ˙������]���]��\��H��ܛKX�\����X�[�܏H����[�\��[YO�X�[��[�]YH���\OH�^�X�Z�\�H��[�HY\����X�[�܏H�H��[XZ[�X�[��[�]YH�H�\OH�[XZ[�X�Z�\�H�[�P[XZ[���H���X�[�܏H����X��\��X�[���[X�YH�����[ۏ�X[�ܛݙHX^�H8�%	MO��[ۏ���[ۏ��YY�Y��ۈ8�%	M��[ۏ���[ۏ��[��\�H�\��8�%	LL��[ۏ���[ۏ����\�HY]8�%[YH����O��[ۏ����[X���X�[�܏H����Y�\��Y]O�X�[��[�]YH��\OH�]H����]ۈۘ�X��H���[Y[���][[Y[��RY
+	ٛ��K��[K�\�^OI؛���ȏ��\]Y\�����[��؝]ۏ��]�YH�����\��H��ܛK[��H��[OH�\�^N��ۙH���[HH�\]Y\��X�Z]�Y8�%�I�[XZ[[�H��ۙ�\�K�
+[[��ܛH8�%�\�H�[�\�����[��[����O�]����]����]����]�����X�[ۏ���KKH���T�KO�����\���]��\��H�ܘ\���]��\��H�������]���]��\��H���[����Y�H�^XZ��[��[OH���܎��\�KXX��[�
+H���ˏ��[���]�����ZYY�XKZ�^XZ�[�X[�ܛݙH�\��ۈ�Z�I���ܘ[��\���Y�]��K�]H]�K�����]���]�����\�����[��O�H�Y�H���\�ȏ�X[�ܛݙHX^�O�O��O��O�H�Y�H���\�ȏ��YY�Y��ۏ�O��O��O�H�Y�H���\�ȏ��[��\�H�\���O��O���[���]���]�����[�\����[��O��Y�]��H�]�\�[�]�O��O�͍�HMMHM��O��O��[P�Y�Z�^XZ˙���O���[���]����]���]��\��H����X�\�H����[���H����Y�H�^XZ��ˈ0���ܘ[��\��Z�O��[����[���YY�\�Y�H0���X[ܛ�\�0����[H�ۙY��[����]����]���ٛ��\����؛�O���[�
